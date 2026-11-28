@@ -289,6 +289,9 @@
       if (this.players.length < 2) {
         throw new Error("The game needs at least two players.");
       }
+      if (this.players.length > 4) {
+        throw new Error("The game supports at most four players.");
+      }
       return new Game(this.board, this.players, this.dice);
     }
   }
