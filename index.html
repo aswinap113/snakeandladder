@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Snake & Ladder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;600;700&family=Fredoka:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="game-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48"><path d="M10 33c8 3 11-9 18-7 6 2 7 10 13 7M10 33c-2-2-3-5-2-8M28 26l-4-6m4 6 6-4" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
+        </span>
+        <div>
+          <p>Classic board game</p>
+          <h1>Snake & Ladder</h1>
+        </div>
+      </div>
+      <button class="reset-button" id="resetButton" type="button" aria-label="Reset game">
+        <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.7M20 11V5m0 6h-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Reset
+      </button>
+    </header>
+
+    <section class="game-layout">
+      <aside class="players-panel">
+        <div class="section-heading">
+          <span>Players</span>
+          <span class="turn-count" id="turnCount">Turn 1</span>
+        </div>
+
+        <div class="player-card active" id="player0">
+          <div class="avatar alice">A</div>
+          <div class="player-info">
+            <strong>Alice</strong>
+            <span>Position <b id="position0">0</b></span>
+          </div>
+          <div class="active-dot"></div>
+        </div>
+
+        <div class="player-card" id="player1">
+          <div class="avatar bob">B</div>
+          <div class="player-info">
+            <strong>Bob</strong>
+            <span>Position <b id="position1">0</b></span>
+          </div>
+          <div class="active-dot"></div>
+        </div>
+
+        <div class="status-card">
+          <span class="status-label">Game status</span>
+          <p id="gameStatus">Alice's turn</p>
+        </div>
+
+        <div class="legend">
+          <div><span class="legend-icon ladder-icon"></span> Ladder</div>
+          <div><span class="legend-icon snake-icon"></span> Snake</div>
+        </div>
+      </aside>
+
+      <section class="board-column" aria-label="Snake and Ladder board">
+        <div class="board" id="board">
+          <div class="board-grid" id="boardGrid"></div>
+          <svg class="board-lines" id="boardLines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <div class="players-layer" id="playersLayer"></div>
+        </div>
+      </section>
+
+      <aside class="control-panel">
+        <div class="dice-card">
+          <span class="dice-label">Dice</span>
+          <div class="dice" id="dice" aria-label="Dice showing 1">
+            <span></span><span></span><span></span>
+            <span></span><span></span><span></span>
+            <span></span><span></span><span></span>
+          </div>
+          <button class="roll-button" id="rollButton" type="button">
+            Roll dice
+            <span class="roll-arrow">→</span>
+          </button>
+        </div>
+
+        <div class="log-card">
+          <div class="log-heading">
+            <span>Game log</span>
+            <span class="live-dot"></span>
+          </div>
+          <div class="log-list" id="logList" aria-live="polite">
+            <div class="log-entry"><span class="log-symbol">◆</span><p>Game started! Alice goes first.</p></div>
+          </div>
+        </div>
+      </aside>
+    </section>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>
