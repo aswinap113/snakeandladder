@@ -1,17 +1,26 @@
-const snakes = [
-  [17, 7], [54, 34], [62, 19], [98, 79]
+const { GameBuilder, Dice, Snake, Ladder } = window.SnakeLadder;
+const boardEntities = [
+  new Snake(17, 7),
+  new Snake(54, 34),
+  new Snake(62, 19),
+  new Snake(98, 79),
+  new Ladder(3, 38),
+  new Ladder(24, 33),
+  new Ladder(42, 93),
+  new Ladder(72, 84)
 ];
-const ladders = [
-  [3, 38], [24, 33], [42, 93], [72, 84]
-];
+const playerNames = ["Alice", "Bob"];
 
-const state = {
-  positions: [0, 0],
-  current: 0,
-  turn: 1,
-  rolling: false,
-  gameOver: false
-};
+function createGame() {
+  return new GameBuilder()
+    .SetBoard(100, boardEntities)
+    .SetPlayers(playerNames)
+    .SetDice(new Dice(1, 6))
+    .Build();
+}
+
+let game = createGame();
+let rolling = false;
 
 const boardGrid = document.getElementById("boardGrid");
 const boardLines = document.getElementById("boardLines");
@@ -39,14 +48,20 @@ function buildBoard() {
   }
 
   boardLines.innerHTML = "";
-  ladders.forEach(([start, end]) => drawLadder(start, end));
-  snakes.forEach(([start, end]) => drawSnake(start, end));
+  for (const entity of game.board.GetEntities()) {
+    if (entity.type === "ladder") {
+      drawLadder(entity.Start(), entity.End());
+    } else {
+      drawSnake(entity.Start(), entity.End());
+    }
+  }
 
-  ["alice", "bob"].forEach((name, index) => {
+  playersLayer.innerHTML = "";
+  game.players.forEach((player, index) => {
     const token = document.createElement("div");
-    token.className = `game-token ${name}`;
+    token.className = `game-token ${index === 0 ? "alice" : "bob"}`;
     token.id = `token${index}`;
-    token.textContent = name[0].toUpperCase();
+    token.textContent = player.Name()[0].toUpperCase();
     playersLayer.appendChild(token);
   });
   updateTokens();
@@ -96,148 +111,137 @@ function drawSnake(start, end) {
   `);
 }
 
+function setTokenPosition(player, position) {
+  const index = game.players.indexOf(player);
+  const token = document.getElementById(`token${index}`);
+  if (position === 0) {
+    token.style.left = `${8 + index * 5}%`;
+    token.style.top = "96%";
+    return;
+  }
+  const point = positionPoint(position);
+  token.style.left = `${point.x}%`;
+  token.style.top = `${point.y}%`;
+}
+
 function updateTokens() {
-  state.positions.forEach((position, index) => {
+  game.players.forEach((player, index) => {
     const token = document.getElementById(`token${index}`);
-    if (position === 0) {
-      token.style.left = `${8 + index * 5}%`;
-      token.style.top = "96%";
-    } else {
-      const point = positionPoint(position);
-      const sameSquare = state.positions[0] === state.positions[1] && position !== 0;
-      token.classList.toggle("split-left", sameSquare && index === 0);
-      token.classList.toggle("split-right", sameSquare && index === 1);
-      token.style.left = `${point.x}%`;
-      token.style.top = `${point.y}%`;
-    }
+    const position = player.Position();
+    token.classList.toggle(
+      "split-left",
+      position !== 0 && game.players[0].Position() === game.players[1].Position() && index === 0
+    );
+    token.classList.toggle(
+      "split-right",
+      position !== 0 && game.players[0].Position() === game.players[1].Position() && index === 1
+    );
+    setTokenPosition(player, position);
+    document.getElementById(`position${index}`).textContent = position;
+    document.getElementById(`player${index}`).classList.toggle(
+      "active",
+      game.CurrentPlayer() === player && !game.IsOver()
+    );
   });
 
-  document.getElementById("position0").textContent = state.positions[0];
-  document.getElementById("position1").textContent = state.positions[1];
-  document.getElementById("player0").classList.toggle("active", state.current === 0 && !state.gameOver);
-  document.getElementById("player1").classList.toggle("active", state.current === 1 && !state.gameOver);
-  document.getElementById("turnCount").textContent = `Turn ${state.turn}`;
+  document.getElementById("turnCount").textContent = `Turn ${game.turn}`;
+  const status = document.getElementById("gameStatus");
+  status.textContent = game.winner
+    ? `${game.winner.Name()} wins!`
+    : `${game.CurrentPlayer().Name()}'s turn`;
 }
 
 function addLog(message, symbol = "◆") {
   const entry = document.createElement("div");
   entry.className = "log-entry";
-  entry.innerHTML = `<span class="log-symbol">${symbol}</span><p>${message}</p>`;
+  const marker = document.createElement("span");
+  marker.className = "log-symbol";
+  marker.textContent = symbol;
+  const text = document.createElement("p");
+  text.textContent = message;
+  entry.append(marker, text);
   logList.appendChild(entry);
   logList.scrollTop = logList.scrollHeight;
-}
-
-function entityDestination(position) {
-  const snake = snakes.find(([start]) => start === position);
-  if (snake) return { position: snake[1], type: "snake" };
-  const ladder = ladders.find(([start]) => start === position);
-  if (ladder) return { position: ladder[1], type: "ladder" };
-  return null;
-}
-
-async function movePlayer(from, to) {
-  const step = to > from ? 1 : -1;
-  for (let position = from + step; to > from ? position <= to : position >= to; position += step) {
-    state.positions[state.current] = position;
-    updateTokens();
-    await delay(140);
-  }
-  state.positions[state.current] = to;
-  updateTokens();
 }
 
 function delay(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+async function animateMove(player, from, to) {
+  const step = to > from ? 1 : -1;
+  for (let position = from + step; to > from ? position <= to : position >= to; position += step) {
+    setTokenPosition(player, position);
+    await delay(140);
+  }
+  setTokenPosition(player, to);
+}
+
 async function rollDice() {
-  if (state.rolling || state.gameOver) return;
-  state.rolling = true;
+  if (rolling || game.IsOver()) return;
+  rolling = true;
   rollButton.disabled = true;
+  resetButton.disabled = true;
+  let animation = null;
 
-  const value = Math.floor(Math.random() * 6) + 1;
-  dice.classList.add("rolling");
-  let animationValue = 1;
-  const animation = setInterval(() => {
-    animationValue = animationValue === 6 ? 1 : animationValue + 1;
-    dice.dataset.value = String(animationValue);
-  }, 80);
+  try {
+    dice.classList.add("rolling");
+    let animationValue = 1;
+    animation = setInterval(() => {
+      animationValue = animationValue === 6 ? 1 : animationValue + 1;
+      dice.dataset.value = String(animationValue);
+    }, 80);
 
-  await delay(550);
-  clearInterval(animation);
-  dice.classList.remove("rolling");
-  dice.dataset.value = String(value);
+    await delay(550);
+    const result = game.Roll();
+    clearInterval(animation);
+    animation = null;
+    dice.classList.remove("rolling");
+    dice.dataset.value = String(result.value);
 
-  const name = state.current === 0 ? "Alice" : "Bob";
-  addLog(`${name} rolled a ${value}.`, "●");
-  const oldPosition = state.positions[state.current];
-  const waitingToEnter = oldPosition === 0;
-  let newPosition = waitingToEnter ? 1 : oldPosition + value;
-
-  if (waitingToEnter && value !== 1) {
-    addLog(`${name} needs to roll a 1 to enter the board.`, "!");
-  } else if (newPosition > 100) {
-    addLog(`${name} needs an exact roll to reach 100.`, "!");
-  } else {
-    await movePlayer(oldPosition, newPosition);
-    const destination = entityDestination(newPosition);
-    if (destination) {
-      await delay(250);
-      if (destination.type === "ladder") {
-        addLog(`${name} climbed the ladder to ${destination.position}!`, "↑");
+    for (const action of result.actions) {
+      if (action.type === "move") {
+        await animateMove(result.player, action.from, action.to);
       } else {
-        addLog(`${name} was bitten and slid to ${destination.position}.`, "↓");
+        addLog(action.message, action.symbol);
       }
-      await movePlayer(newPosition, destination.position);
     }
 
-    if (destination?.position === 100 || newPosition === 100) {
-      state.gameOver = true;
-      state.positions[state.current] = 100;
-      updateTokens();
-      document.getElementById("gameStatus").textContent = `${name} wins!`;
-      addLog(`${name} reached 100 and won the game!`, "★");
+    updateTokens();
+    if (game.IsOver()) {
       rollButton.textContent = "Game over";
-      rollButton.disabled = true;
-      state.rolling = false;
       return;
     }
-  }
-
-  if (value === 6 || (waitingToEnter && value === 1)) {
-    document.getElementById("gameStatus").textContent = `${name} rolls again`;
-    if (waitingToEnter && value === 1) {
-      addLog(`${name} entered the board and gets one extra roll.`, "1");
-    } else {
-      addLog(`${name} rolled 6 and gets another turn.`, "6");
+    if (result.extraRoll) {
+      document.getElementById("gameStatus").textContent = `${result.player.Name()} rolls again`;
     }
-  } else {
-    state.current = state.current === 0 ? 1 : 0;
-    state.turn++;
+  } catch (error) {
+    console.error("Could not complete the roll:", error);
+    addLog("The roll could not be completed. Please reset the game.", "!");
+    document.getElementById("gameStatus").textContent = "Something went wrong";
+  } finally {
+    if (animation !== null) clearInterval(animation);
+    dice.classList.remove("rolling");
+    rolling = false;
+    rollButton.disabled = game.IsOver();
+    resetButton.disabled = false;
   }
-
-  const nextName = state.current === 0 ? "Alice" : "Bob";
-  document.getElementById("gameStatus").textContent = `${nextName}'s turn`;
-  updateTokens();
-  state.rolling = false;
-  rollButton.disabled = false;
 }
 
 function resetGame() {
-  state.positions = [0, 0];
-  state.current = 0;
-  state.turn = 1;
-  state.rolling = false;
-  state.gameOver = false;
+  if (rolling) return;
+  game = createGame();
   dice.dataset.value = "1";
   rollButton.innerHTML = 'Roll dice <span class="roll-arrow">→</span>';
   rollButton.disabled = false;
   document.getElementById("gameStatus").textContent = "Alice's turn";
-  logList.innerHTML = '<div class="log-entry"><span class="log-symbol">◆</span><p>Game started! Alice goes first.</p></div>';
-  updateTokens();
+  logList.innerHTML = "";
+  addLog("Game ready! Roll a 1 to enter the board.", "◆");
+  buildBoard();
 }
 
 rollButton.addEventListener("click", rollDice);
 resetButton.addEventListener("click", resetGame);
 
+addLog("Game ready! Roll a 1 to enter the board.", "◆");
 buildBoard();
